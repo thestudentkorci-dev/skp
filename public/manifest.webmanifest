@@ -1,0 +1,9 @@
+{
+  "name": "SKP – Connect • Share • Grow",
+  "short_name": "SKP",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FDF2F8",
+  "theme_color": "#7C3AED",
+  "icons": [{ "src": "/media/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
