@@ -766,12 +766,12 @@ export const backend = {
     const wallet = await backend.getWallet(uid);
     if (wallet.coinBalance < amount) throw new AppError('Insufficient coin balance');
     await backend.saveWallet(uid, { coinBalance: wallet.coinBalance - amount });
-    await ledger(uid, 'game_bet', -amount, 'completed', `Bet on ${gameId}`);
+    await ledger(uid, 'game', -amount, 'completed', `Bet on ${gameId}`);
     const won = Math.random() < 0.4 ? amount * 2 : 0;
     if (won > 0) {
       const fresh = await backend.getWallet(uid);
       await backend.saveWallet(uid, { coinBalance: fresh.coinBalance + won });
-      await ledger(uid, 'game_win', won, 'completed', `Win on ${gameId}`);
+      await ledger(uid, 'game', won, 'completed', `Win on ${gameId}`);
     }
     return { payout: won };
   },
