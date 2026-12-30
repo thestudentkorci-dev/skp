@@ -758,6 +758,23 @@ export const backend = {
   async setUserFlags(uid: string, patch: Partial<UserDoc>) {
     await backend.updateUser(uid, patch);
   },
+
+  /** Client-side game round: requires balance >= bet, returns payout (0 or 2x). */
+  async playGame(uid: string, gameId: string, bet: number) {
+    const amount = Math.floor(Number(bet || 0));
+    if (!(amount >= 1)) throw new AppError('Enter a valid bet amount');
+    const wallet = await backend.getWallet(uid);
+    if (wallet.coinBalance < amount) throw new AppError('Insufficient coin balance');
+    await backend.saveWallet(uid, { coinBalance: wallet.coinBalance - amount });
+    await ledger(uid, 'game_bet', -amount, 'completed', `Bet on ${gameId}`);
+    const won = Math.random() < 0.4 ? amount * 2 : 0;
+    if (won > 0) {
+      const fresh = await backend.getWallet(uid);
+      await backend.saveWallet(uid, { coinBalance: fresh.coinBalance + won });
+      await ledger(uid, 'game_win', won, 'completed', `Win on ${gameId}`);
+    }
+    return { payout: won };
+  },
 };
 
 function pickFeed(rows: Record<string, any>[], kind: PostKind) {
