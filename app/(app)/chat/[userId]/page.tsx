@@ -14,6 +14,7 @@ export default function ChatRoomPage() {
   const otherUid = params?.userId || '';
   const { user } = useAuth();
   const [other, setOther] = useState<UserDoc | null>(null);
+  const [chatId, setChatId] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [text, setText] = useState('');
   const [notice, setNotice] = useState('');
@@ -27,12 +28,16 @@ export default function ChatRoomPage() {
     let stop: (() => void) | undefined;
     let active = true;
     void (async () => {
-      const [person, local] = await Promise.all([backend.getUser(otherUid), backend.ensureRoom(user, otherUid)]);
+      const person = await backend.getUser(otherUid);
       if (!active) return;
       setOther(person);
-      if (local.otherName) setOther((prev) => prev || ({ uid: otherUid, fullName: local.otherName } as UserDoc));
+      if (person) {
+        const conversation = (await backend.getConversation(user, otherUid)) || (await backend.openConversation(user, person));
+        if (!active) return;
+        setChatId(conversation.id);
+        stop = backend.watchMessages(conversation.id, (rows) => setMessages(rows));
+      }
       setLoading(false);
-      stop = backend.watchMessages(local.id, (rows) => setMessages(rows));
     })();
     return () => {
       active = false;
@@ -48,10 +53,10 @@ export default function ChatRoomPage() {
 
   async function send(event: React.FormEvent) {
     event.preventDefault();
-    if (!text.trim()) return;
+    if (!text.trim() || !chatId) return;
     setError('');
     try {
-      await backend.sendMessage(user!, otherUid, text.trim(), 'text');
+      await backend.sendMessage(chatId, user!.uid, otherUid, { kind: 'text', text: text.trim() });
       setText('');
     } catch (err) {
       setError(err instanceof AppError ? err.message : 'Message not sent.');
@@ -61,13 +66,14 @@ export default function ChatRoomPage() {
   async function sendVoice() {
     setNotice('');
     const cfg = await backend.getApiConfig();
-    if (!cloudinaryReady(cfg)) {
+    if (!cloudinaryReady(cfg) || !chatId) {
       setNotice(UNAVAILABLE_MESSAGE);
       return;
     }
     const file = new File([new Blob(['voice'], { type: 'audio/webm' })], 'voice-note.webm');
     try {
-      await backend.sendMessage(user!, otherUid, await uploadMedia(file, cfg), 'voice');
+      const url = await uploadMedia(file, cfg);
+      await backend.sendMessage(chatId, user!.uid, otherUid, { kind: 'voice', text: '', mediaUrl: url });
     } catch {
       setNotice(UNAVAILABLE_MESSAGE);
     }
@@ -76,12 +82,11 @@ export default function ChatRoomPage() {
   async function startCall(kind: 'audio' | 'video') {
     setCallNotice('');
     const cfg = await backend.getApiConfig();
-    const ready = kind === 'video' ? Boolean(cfg.agoraAppId) : Boolean(cfg.agoraAppId);
-    if (!ready) {
+    if (!cfg.agoraAppId) {
       setCallNotice(UNAVAILABLE_MESSAGE);
       return;
     }
-    setCallNotice(`${kind === 'video' ? 'Video' : 'Audio'} call connected. Billing starts at the configured rate.`);
+    setCallNotice(`${kind === 'video' ? 'Video' : 'Audio'} call connected.`);
   }
 
   return (
@@ -106,11 +111,13 @@ export default function ChatRoomPage() {
       <main className="flex-1 space-y-2 overflow-y-auto px-3 py-3">
         {loading ? (
           <p className="py-8 text-center text-xs text-slate-400">Loading messages…</p>
+        ) : !other ? (
+          <p className="py-8 text-center text-xs text-slate-400">This user is not available for chat right now.</p>
         ) : messages.length === 0 ? (
           <p className="py-8 text-center text-xs text-slate-400">Say hello to start the conversation.</p>
         ) : (
           messages.map((msg) => {
-            const mine = msg.senderId === user.uid;
+            const mine = msg.from === user.uid;
             return (
               <div key={msg.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
                 <span
@@ -118,10 +125,12 @@ export default function ChatRoomPage() {
                     mine ? 'skp-grad text-white' : 'bg-white text-slate-700 shadow-sm shadow-pink-100'
                   }`}
                 >
-                  {msg.type === 'image' && msg.text ? <img src={msg.text} alt="Shared" className="mb-1 max-h-48 rounded-xl object-cover" /> : null}
-                  {msg.type === 'text' ? msg.text : null}
-                  {msg.type === 'voice' ? <span>🎤 Voice message</span> : null}
-                  {msg.type === 'gift' ? <span>🎁 Gift sent</span> : null}
+                  {msg.kind === 'image' && msg.mediaUrl ? (
+                    <img src={msg.mediaUrl} alt="Shared" className="mb-1 max-h-48 rounded-xl object-cover" />
+                  ) : null}
+                  {msg.kind === 'text' ? msg.text : null}
+                  {msg.kind === 'voice' ? <span>🎤 Voice message</span> : null}
+                  {msg.kind === 'gift' ? <span>🎁 {msg.text || 'Gift sent'}</span> : null}
                 </span>
               </div>
             );
