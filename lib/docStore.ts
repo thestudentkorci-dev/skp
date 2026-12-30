@@ -19,7 +19,7 @@ import {
 } from 'firebase/firestore';
 import { firebaseConfig, firebaseConfigured } from './firebaseConfig';
 
-export type WhereClause = [string, '==' | 'array-contains', string];
+export type WhereClause = [string, '==' | 'array-contains' | '<' | '<=' | '>' | 'in', any];
 
 export interface QueryOptions {
   where?: WhereClause[];
@@ -34,7 +34,7 @@ export interface DocStore {
   add(col: string, data: Record<string, any>): Promise<string>;
   query(col: string, opts?: QueryOptions): Promise<Record<string, any>[]>;
   /** Realtime listener — used only for chat and live streams. */
-  watch(col: string, field: string, value: string, cb: (docs: Record<string, any>[]) => void): () => void;
+  watch(col: string, opts: QueryOptions, cb: (docs: Record<string, any>[]) => void): () => void;
   update(col: string, id: string, data: Record<string, any>): Promise<void>;
   arrayAppend(col: string, id: string, field: string, value: string): Promise<void>;
 }
@@ -64,6 +64,10 @@ function match(docData: Record<string, any>, clauses: WhereClause[] = []) {
   return clauses.every(([field, op, value]) => {
     const current = docData[field];
     if (op === 'array-contains') return Array.isArray(current) && current.includes(value);
+    if (op === '<') return Number(current) < Number(value);
+    if (op === '<=') return Number(current) <= Number(value);
+    if (op === '>') return Number(current) > Number(value);
+    if (op === 'in') return Array.isArray(value) && value.includes(current);
     return current === value;
   });
 }
@@ -108,9 +112,9 @@ const localStore: DocStore = {
       : rows;
     return typeof opts.limit === 'number' ? sorted.slice(0, opts.limit) : sorted;
   },
-  watch(col, field, value, cb) {
+  watch(col, opts, cb) {
     const emit = () => {
-      void localStore.query(col, { where: [[field, '==', value]], sort: ['createdAt', 'asc'] }).then(cb);
+      void localStore.query(col, opts).then(cb);
     };
     emit();
     window.addEventListener(CHANGE_EVENT, emit);
@@ -159,13 +163,12 @@ const firebaseStore: DocStore = {
     const snap = await getDocs(constraints.length ? fsQuery(collection(firestore(), col), ...constraints) : collection(firestore(), col));
     return snap.docs.map((d) => d.data());
   },
-  watch(col, field, value, cb) {
-    const q = fsQuery(
-      collection(firestore(), col),
-      fsWhere(field, '==', value),
-      orderBy('createdAt', 'asc'),
-      fsLimit(100),
-    );
+  watch(col, opts, cb) {
+    const constraints: any[] = [];
+    (opts.where || []).forEach(([f, op, v]) => constraints.push(fsWhere(f, op as WhereField, v)));
+    if (opts.sort) constraints.push(orderBy(opts.sort[0], opts.sort[1]));
+    constraints.push(fsLimit(opts.limit ?? 100));
+    const q = fsQuery(collection(firestore(), col), ...constraints);
     return onSnapshot(q, (snap) => cb(snap.docs.map((d) => d.data())));
   },
 };
