@@ -1,0 +1,64 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand-purple: #7C3AED;
+  --color-brand-pink: #EC4899;
+  --color-brand-bg: #FDF2F8;
+}
+
+:root {
+  color-scheme: light;
+}
+
+html,
+body {
+  background: #FDF2F8;
+  color: #1f1235;
+  -webkit-tap-highlight-color: transparent;
+}
+
+* {
+  -webkit-touch-callout: none;
+}
+
+@keyframes skpSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes skpPulse {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}
+
+.skp-spin {
+  animation: skpSpin 1.1s linear infinite;
+}
+
+.skp-pulse {
+  animation: skpPulse 1.4s ease-in-out infinite;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.edge-to-edge {
+  width: 100%;
+  margin-left: 0;
+  margin-right: 0;
+}
+
+.skp-grad {
+  background-image: linear-gradient(135deg, #7C3AED 0%, #EC4899 100%);
+}
+
+input,
+select,
+textarea {
+  font-size: 15px;
+}
