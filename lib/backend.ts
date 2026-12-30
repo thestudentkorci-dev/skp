@@ -136,11 +136,48 @@ export const backend = {
       for (const product of products) await docStore.add('products', product as unknown as Record<string, any>);
 
       const liveExisting = await docStore.query('liveProfiles', { limit: 1 });
+      const seedUids: Record<string, string> = {};
       if (!liveExisting.length) {
         for (const girl of LIVE_GIRLS) {
+          const username = lower(girl.name);
+          const uid = await docStore.add('users', {
+            fullName: girl.name,
+            username,
+            email: '',
+            phone: '',
+            gender: 'Female' as Gender,
+            photoURL: girl.photo,
+            bio: `${girl.name} • SKP Live host`,
+            golden: false,
+            role: 'user',
+            warnings: 0,
+            banned: false,
+            verified: true,
+            kycStatus: 'approved',
+            level: 3,
+            trustScore: 92,
+            searchKeys: [],
+            createdAt: now(),
+            updatedAt: now(),
+          });
+          seedUids[girl.name] = uid;
+          await docStore.set('profiles', uid, {
+            uid,
+            fullName: girl.name,
+            username,
+            gender: 'Female',
+            photoURL: girl.photo,
+            verified: true,
+            kycStatus: 'approved',
+            level: 3,
+            trustScore: 92,
+            updatedAt: now(),
+          }, true);
+          await docStore.set('wallets', uid, { uid, coinBalance: 0, usdBalance: 0, updatedAt: now() }, true);
           await docStore.add('liveProfiles', {
             name: girl.name,
             photo: girl.photo,
+            uid,
             isLive: true,
             viewers: 40 + Math.floor(Math.random() * 400),
             createdAt: now(),
@@ -181,7 +218,7 @@ export const backend = {
         ];
         for (const seed of seeds) {
           await docStore.add('posts', {
-            authorId: `seed-${lower(String(seed.authorName))}`,
+            authorId: seedUids[String(seed.authorName)] || `seed-${lower(String(seed.authorName))}`,
             authorGender: 'Female' as Gender,
             kind: 'post' as PostKind,
             isLive: false,
@@ -587,6 +624,15 @@ export const backend = {
   },
 
   /* ------------------------------ shopping ----------------------------- */
+  async listLiveProfiles() {
+    const rows = await docStore.query('liveProfiles', { limit: 12 });
+    return [...rows].sort((a, b) => Number(a.createdAt || 0) - Number(b.createdAt || 0)) as unknown as Array<{ id: string; name: string; photo: string; uid?: string; isLive: boolean; viewers: number }>;
+  },
+
+  async getUser(uid: string) {
+    return loadUser(uid);
+  },
+
   async listProducts(category?: string) {
     const rows = await docStore.query('products', { where: [['active', '==', true]], limit: 60 });
     const list = rows.filter((row) => !category || category === 'All' || row.category === category) as unknown as ProductDoc[];
