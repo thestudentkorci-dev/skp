@@ -79,7 +79,7 @@ async function loadUser(uid: string): Promise<UserDoc | null> {
   return {
     ...merged,
     uid,
-    coinBalance: Number((wallet as any)?.coinBalance ?? merged.coinBalance ?? 0),
+    coinBalance: Number((wallet as any)?.coinBalance ?? (merged as Record<string, any>).coinBalance ?? 0),
     createdAt: Number(merged.createdAt ?? now()),
   } as UserDoc & { coinBalance?: number };
 }

@@ -13,7 +13,10 @@ interface AuthState {
   settings: SettingsMap;
   apiConfig: ApiConfig | null;
   refresh: () => Promise<void>;
+  reload: () => Promise<void>;
+  refreshWallet: () => Promise<void>;
   signOut: () => Promise<void>;
+  logout: () => Promise<void>;
   setUser: (user: UserDoc | null) => void;
 }
 
@@ -114,7 +117,7 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
   }, [ready, user, router]);
 
   const value = useMemo<AuthState>(
-    () => ({ user, wallet, settings, apiConfig, refresh, signOut, setUser }),
+    () => ({ user, wallet, settings, apiConfig, refresh, reload: refresh, refreshWallet: refresh, signOut, logout: signOut, setUser }),
     [user, wallet, settings, apiConfig, refresh, signOut],
   );
 

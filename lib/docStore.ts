@@ -165,7 +165,7 @@ const firebaseStore: DocStore = {
   },
   watch(col, opts, cb) {
     const constraints: any[] = [];
-    (opts.where || []).forEach(([f, op, v]) => constraints.push(fsWhere(f, op as WhereField, v)));
+    (opts.where || []).forEach(([f, op, v]) => constraints.push(fsWhere(f, op as any, v)));
     if (opts.sort) constraints.push(orderBy(opts.sort[0], opts.sort[1]));
     constraints.push(fsLimit(opts.limit ?? 100));
     const q = fsQuery(collection(firestore(), col), ...constraints);

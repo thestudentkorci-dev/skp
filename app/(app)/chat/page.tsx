@@ -43,12 +43,12 @@ export default function ChatListPage() {
           <ul className="flex flex-col gap-2">
             {rooms.map((room) => (
               <li key={room.id}>
-                <Link href={`/chat/${room.otherUid}`} className="flex items-center gap-3 rounded-2xl bg-white p-3 shadow-sm shadow-pink-100">
+                <Link href={`/chat/${room.withUser}`} className="flex items-center gap-3 rounded-2xl bg-white p-3 shadow-sm shadow-pink-100">
                   <span className="flex h-11 w-11 items-center justify-center rounded-full skp-grad text-xs font-bold text-white">
-                    {String(room.otherName || 'S').slice(0, 2).toUpperCase()}
+                    {String(room.withName || 'S').slice(0, 2).toUpperCase()}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-bold text-slate-700">{room.otherName}</span>
+                    <span className="block truncate text-sm font-bold text-slate-700">{room.withName || 'User'}</span>
                     <span className="block truncate text-xs text-slate-400">{room.lastMessage || 'Start chatting'}</span>
                   </span>
                 </Link>
